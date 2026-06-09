@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LinkedIn Feed – Paul Li</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --li-blue: #0A66C2;
+    --li-blue-light: #E8F0FA;
+    --text-primary: #1a1a1a;
+    --text-secondary: #555;
+    --text-muted: #888;
+    --border: #e0e0e0;
+    --bg-card: #fff;
+    --bg-surface: #f7f7f5;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* ── Layout ── */
+  .lf-widget { padding: 0; }
+
+  /* ── Header ── */
+  .lf-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .lf-header-left { display: flex; align-items: center; gap: 12px; }
+  .lf-li-badge {
+    width: 36px; height: 36px; border-radius: 8px;
+    background: var(--li-blue); display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .lf-li-badge svg { width: 20px; height: 20px; fill: #fff; }
+  .lf-header-title { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+  .lf-header-sub { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+
+  /* ── Buttons ── */
+  .lf-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border-radius: var(--radius-md);
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    border: none; transition: opacity 0.15s, background 0.15s;
+    font-family: inherit;
+  }
+  .lf-btn:hover { opacity: 0.88; }
+  .lf-btn-primary { background: var(--li-blue); color: #fff; }
+  .lf-btn-ghost {
+    background: transparent; color: var(--text-secondary);
+    border: 1px solid var(--border);
+  }
+  .lf-btn-ghost:hover { background: var(--bg-surface); opacity: 1; }
+  .lf-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+  /* ── Auth screen ── */
+  #lf-auth {
+    background: var(--bg-surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 32px 28px; text-align: center;
+  }
+  .lf-auth-icon {
+    width: 56px; height: 56px; border-radius: 12px;
+    background: var(--li-blue); margin: 0 auto 16px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .lf-auth-icon svg { width: 32px; height: 32px; fill: #fff; }
+  #lf-auth h2 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+  #lf-auth p { font-size: 13px; color: var(--text-secondary); margin-bottom: 20px; max-width: 380px; margin-left: auto; margin-right: auto; }
+
+  /* ── Error banner ── */
+  .lf-error {
+    background: #fff5f5; border: 1px solid #fca5a5;
+    border-radius: var(--radius-md); padding: 12px 16px;
+    font-size: 13px; color: #b91c1c; margin-bottom: 14px;
+    display: flex; align-items: flex-start; gap: 8px;
+  }
+  .lf-error svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
+
+  /* ── Loading ── */
+  .lf-loading {
+    text-align: center; padding: 48px 16px;
+    color: var(--text-muted); font-size: 13px;
+  }
+  .lf-spinner {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 2.5px solid var(--border);
+    border-top-color: var(--li-blue);
+    animation: spin 0.7s linear infinite;
+    margin: 0 auto 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Feed grid ── */
+  .lf-meta-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .lf-meta-bar span { font-size: 12px; color: var(--text-muted); }
+  .lf-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+  }
+
+  /* ── Post card ── */
+  .lf-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); overflow: hidden;
+    transition: border-color 0.15s, transform 0.15s;
+    cursor: pointer; text-decoration: none; color: inherit; display: block;
+  }
+  .lf-card:hover { border-color: #aaa; transform: translateY(-1px); }
+
+  .lf-card-img {
+    width: 100%; height: 150px; object-fit: cover;
+    background: var(--bg-surface); display: block;
+  }
+  .lf-card-img-placeholder {
+    width: 100%; height: 150px; background: var(--li-blue-light);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .lf-card-img-placeholder svg { width: 36px; height: 36px; fill: var(--li-blue); opacity: 0.5; }
+
+  .lf-card-body { padding: 14px 16px; }
+
+  .lf-card-author { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .lf-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    object-fit: cover; background: var(--li-blue-light); flex-shrink: 0;
+  }
+  .lf-avatar-fallback {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--li-blue); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; flex-shrink: 0;
+  }
+  .lf-author-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+  .lf-author-meta { font-size: 11px; color: var(--text-muted); }
+
+  .lf-card-text {
+    font-size: 13px; color: var(--text-primary); line-height: 1.55;
+    margin-bottom: 10px;
+    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .lf-card-footer {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-top: 10px; border-top: 1px solid var(--border);
+  }
+  .lf-stats { display: flex; gap: 12px; }
+  .lf-stat { font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 3px; }
+  .lf-stat svg { width: 13px; height: 13px; }
+
+  .lf-post-type {
+    font-size: 10px; font-weight: 600; padding: 2px 8px;
+    border-radius: 999px; background: var(--li-blue-light); color: var(--li-blue);
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+
+  /* ── Footer ── */
+  .lf-footer {
+    margin-top: 16px; text-align: center;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .lf-footer a {
+    font-size: 12px; color: var(--li-blue); text-decoration: none;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .lf-footer a:hover { text-decoration: underline; }
+  .lf-footer a svg { width: 13px; height: 13px; }
+  .lf-footer-sep { color: var(--border); font-size: 12px; }
+
+  /* ── Token input modal ── */
+  .lf-token-panel {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 24px 22px; margin-top: 12px;
+    text-align: left;
+  }
+  .lf-token-panel h3 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  .lf-token-panel p { font-size: 12px; color: var(--text-secondary); margin-bottom: 12px; }
+  .lf-token-panel input {
+    width: 100%; padding: 9px 12px;
+    border: 1px solid var(--border); border-radius: var(--radius-md);
+    font-size: 13px; font-family: monospace;
+    background: var(--bg-surface); color: var(--text-primary);
+    margin-bottom: 10px; outline: none;
+  }
+  .lf-token-panel input:focus { border-color: var(--li-blue); }
+  .lf-token-row { display: flex; gap: 8px; }
+
+  /* ── Connected bar ── */
+  .lf-connected-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #f0faf5; border: 1px solid #a7f3d0;
+    border-radius: var(--radius-md); padding: 8px 14px; margin-bottom: 14px;
+    font-size: 12px; color: #065f46;
+  }
+  .lf-connected-bar-left { display: flex; align-items: center; gap: 6px; }
+  .lf-connected-bar svg { width: 14px; height: 14px; }
+</style>
+</head>
+<body>
+
+<div class="lf-widget" id="lf-root">
+
+  <div class="lf-header">
+    <div class="lf-header-left">
+      <div class="lf-li-badge">
+        <svg viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+      </div>
+      <div>
+        <div class="lf-header-title">Paul Li · LinkedIn Feed</div>
+        <div class="lf-header-sub" id="lf-header-sub">Not connected</div>
+      </div>
+    </div>
+    <div id="lf-header-actions"></div>
+  </div>
+
+  <div id="lf-body"></div>
+
+  <div class="lf-footer" id="lf-footer" style="display:none">
+    <a href="https://www.linkedin.com/in/paulli-nl/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+      View full profile
+    </a>
+    <span class="lf-footer-sep">·</span>
+    <a href="#" id="lf-disconnect-link">Disconnect</a>
+  </div>
+
+</div>
+
+<script>
+(function() {
+
+  /* ── CONFIG — fill these in after creating your LinkedIn app ── */
+  const CONFIG = {
+    clientId:    'YOUR_CLIENT_ID',
+    redirectUri: 'YOUR_SQUARESPACE_PAGE_URL',
+    profileName: 'Paul Li',
+    profileUrl:  'https://www.linkedin.com/in/paulli-nl/',
+    postsCount:  6
+  };
+
+  /* ── Storage helpers ── */
+  const TOKEN_KEY  = 'lf_access_token';
+  const EXPIRY_KEY = 'lf_token_expiry';
+  const CACHE_KEY  = 'lf_posts_cache';
+  const CACHE_TTL  = 6 * 60 * 60 * 1000; // 6 hours
+
+  function saveToken(token, expiresIn) {
+    try {
+      localStorage.setItem(TOKEN_KEY, token);
+      localStorage.setItem(EXPIRY_KEY, Date.now() + (expiresIn || 5184000) * 1000);
+    } catch(e) {}
+  }
+  function getToken() {
+    try {
+      const exp = parseInt(localStorage.getItem(EXPIRY_KEY) || '0');
+      if (Date.now() > exp) { clearToken(); return null; }
+      return localStorage.getItem(TOKEN_KEY);
+    } catch(e) { return null; }
+  }
+  function clearToken() {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(EXPIRY_KEY);
+      localStorage.removeItem(CACHE_KEY);
+    } catch(e) {}
+  }
+  function getCachedPosts() {
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      const { ts, posts } = JSON.parse(raw);
+      if (Date.now() - ts > CACHE_TTL) return null;
+      return posts;
+    } catch(e) { return null; }
+  }
+  function cachePosts(posts) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), posts })); } catch(e) {}
+  }
+
+  /* ── OAuth helpers ── */
+  function buildAuthUrl() {
+    const state = Math.random().toString(36).slice(2);
+    sessionStorage.setItem('lf_oauth_state', state);
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: CONFIG.clientId,
+      redirect_uri: CONFIG.redirectUri,
+      state,
+      scope: 'openid profile email w_member_social r_basicprofile'
+    });
+    return 'https://www.linkedin.com/oauth/v2/authorization?' + params;
+  }
+
+  function handleOAuthCallback() {
+    const params = new URLSearchParams(window.location.search);
+    const code  = params.get('code');
+    const state = params.get('state');
+    const error = params.get('error');
+    if (!code) return false;
+    const savedState = sessionStorage.getItem('lf_oauth_state');
+    if (state !== savedState) { showError('OAuth state mismatch. Please try again.'); return true; }
+    sessionStorage.removeItem('lf_oauth_state');
+    const clean = window.location.origin + window.location.pathname;
+    window.history.replaceState({}, '', clean);
+    exchangeCodeForToken(code);
+    return true;
+  }
+
+  async function exchangeCodeForToken(code) {
+    showLoading('Connecting your LinkedIn account…');
+    /*
+     * Token exchange MUST happen server-side to protect your Client Secret.
+     * Replace the URL below with your own serverless function endpoint.
+     * That function should POST to https://www.linkedin.com/oauth/v2/accessToken
+     * with grant_type, code, redirect_uri, client_id, client_secret,
+     * and return { access_token, expires_in }.
+     *
+     * Free options: Netlify Functions, Vercel Edge Functions, Cloudflare Workers.
+     */
+    try {
+      const resp = await fetch('https://guileless-cobbler-91a48c.netlify.app/.netlify/functions/linkedin-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, redirect_uri: CONFIG.redirectUri })
+      });
+      if (!resp.ok) throw new Error('Token exchange failed: ' + resp.status);
+      const { access_token, expires_in } = await resp.json();
+      saveToken(access_token, expires_in);
+      loadAndRenderFeed(access_token);
+    } catch(e) {
+      showError('Could not exchange auth code for a token. Make sure your /api/linkedin-token serverless function is deployed. Error: ' + e.message);
+      renderAuthScreen();
+    }
+  }
+
+  /* ── LinkedIn API ── */
+  async function fetchPosts(token) {
+    const cached = getCachedPosts();
+    if (cached) return cached;
+
+    const meResp = await fetch('https://api.linkedin.com/v2/userinfo', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    if (!meResp.ok) throw new Error('Could not fetch profile: ' + meResp.status);
+    const me = await meResp.json();
+
+    const feedResp = await fetch(
+      'https://api.linkedin.com/v2/ugcPosts?q=authors&authors=List(' +
+      encodeURIComponent('urn:li:person:' + me.sub) +
+      ')&count=' + CONFIG.postsCount + '&sortBy=LAST_MODIFIED',
+      { headers: { Authorization: 'Bearer ' + token, 'X-Restli-Protocol-Version': '2.0.0' } }
+    );
+    if (!feedResp.ok) throw new Error('Could not fetch posts: ' + feedResp.status);
+    const feed = await feedResp.json();
+    const posts = parsePosts(feed.elements || [], me);
+    cachePosts(posts);
+    return posts;
+  }
+
+  function parsePosts(elements, me) {
+    return elements.map(el => {
+      const sc = el.specificContent?.['com.linkedin.ugc.ShareContent'] || {};
+      const media = (sc.media || [])[0] || {};
+      const text = sc.shareCommentary?.text || '';
+      const imgUrl = media.thumbnails?.[0]?.resolvedUrl
+                  || media.originalUrl
+                  || null;
+      const linkUrl = media.originalUrl
+                   || ('https://www.linkedin.com/feed/update/' + el.id);
+      const type = media.mediaCategory === 'VIDEO' ? 'Video'
+                 : media.mediaCategory === 'IMAGE' ? 'Photo'
+                 : text.toLowerCase().includes('excited') || text.toLowerCase().includes('thrilled') || text.toLowerCase().includes('announce') ? 'Announcement'
+                 : 'Post';
+      const created = el.firstPublishedAt
+                    ? new Date(el.firstPublishedAt)
+                    : new Date(el.created?.time || Date.now());
+      return {
+        id: el.id,
+        text,
+        imgUrl,
+        linkUrl,
+        type,
+        created,
+        authorName: me.name || CONFIG.profileName,
+        authorImg: me.picture || null,
+        authorHeadline: me.headline || '',
+        likes: el.socialDetail?.totalSocialActivityCounts?.numLikes || 0,
+        comments: el.socialDetail?.totalSocialActivityCounts?.numComments || 0,
+        reposts: el.socialDetail?.totalSocialActivityCounts?.numShares || 0,
+      };
+    });
+  }
+
+  function timeAgo(date) {
+    const diff = (Date.now() - date.getTime()) / 1000;
+    if (diff < 3600) return Math.round(diff / 60) + 'm ago';
+    if (diff < 86400) return Math.round(diff / 3600) + 'h ago';
+    if (diff < 604800) return Math.round(diff / 86400) + 'd ago';
+    return date.toLocaleDateString('en-NL', { day: 'numeric', month: 'short' });
+  }
+
+  function fmtNum(n) {
+    if (n >= 1000) return (n / 1000).toFixed(1).replace('.0','') + 'K';
+    return String(n);
+  }
+
+  /* ── Render helpers ── */
+  function el(tag, attrs, ...children) {
+    const e = document.createElement(tag);
+    Object.entries(attrs || {}).forEach(([k,v]) => {
+      if (k === 'class') e.className = v;
+      else if (k === 'html') e.innerHTML = v;
+      else e.setAttribute(k, v);
+    });
+    children.forEach(c => c && e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
+    return e;
+  }
+
+  function liIcon() {
+    const d = document.createElement('div');
+    d.innerHTML = '<svg viewBox="0 0 24 24" fill="#0A66C2"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>';
+    return d.firstChild;
+  }
+
+  function renderPost(post) {
+    const card = el('a', { class: 'lf-card', href: post.linkUrl, target: '_blank', rel: 'noopener' });
+
+    if (post.imgUrl) {
+      const img = el('img', { class: 'lf-card-img', src: post.imgUrl, alt: '', loading: 'lazy' });
+      img.onerror = () => img.remove();
+      card.appendChild(img);
+    } else {
+      const ph = el('div', { class: 'lf-card-img-placeholder' });
+      ph.appendChild(liIcon());
+      card.appendChild(ph);
+    }
+
+    const body = el('div', { class: 'lf-card-body' });
+
+    const author = el('div', { class: 'lf-card-author' });
+    if (post.authorImg) {
+      const av = el('img', { class: 'lf-avatar', src: post.authorImg, alt: post.authorName });
+      av.onerror = () => {
+        const fb = el('div', { class: 'lf-avatar-fallback' });
+        fb.textContent = post.authorName.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+        av.replaceWith(fb);
+      };
+      author.appendChild(av);
+    } else {
+      const fb = el('div', { class: 'lf-avatar-fallback' });
+      fb.textContent = post.authorName.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+      author.appendChild(fb);
+    }
+    const authorInfo = el('div', {});
+    const name = el('div', { class: 'lf-author-name' });
+    name.textContent = post.authorName;
+    const meta = el('div', { class: 'lf-author-meta' });
+    meta.textContent = timeAgo(post.created);
+    authorInfo.appendChild(name); authorInfo.appendChild(meta);
+    author.appendChild(authorInfo);
+    body.appendChild(author);
+
+    const badge = el('span', { class: 'lf-post-type' });
+    badge.textContent = post.type;
+    body.appendChild(badge);
+
+    const txt = el('p', { class: 'lf-card-text' });
+    txt.textContent = post.text;
+    body.appendChild(txt);
+
+    const footer = el('div', { class: 'lf-card-footer' });
+    const stats = el('div', { class: 'lf-stats' });
+
+    [
+      ['M14 9a2 2 0 1 0-4 0 2 2 0 0 0 4 0zm-2 6H7a1 1 0 0 0 0 2h10a1 1 0 0 0 0-2h-5z', fmtNum(post.likes)],
+      ['M8 9h8M8 13h5m-1 8H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6', fmtNum(post.comments)],
+      ['M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 1 1 0-2.684m0 2.684 6.632 3.316m-6.632-6 6.632-3.316m0 0a3 3 0 1 0 0-2.684 3 3 0 0 0 0 2.684', fmtNum(post.reposts)]
+    ].forEach(([path, label]) => {
+      const s = el('span', { class: 'lf-stat' });
+      s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${path}" stroke-linecap="round" stroke-linejoin="round"/></svg> ${label}`;
+      stats.appendChild(s);
+    });
+
+    footer.appendChild(stats);
+    const typeBadge2 = el('span', { class: 'lf-post-type', style: 'opacity:0' }); // spacer
+    footer.appendChild(typeBadge2);
+    body.appendChild(footer);
+    card.appendChild(body);
+    return card;
+  }
+
+  function showLoading(msg) {
+    document.getElementById('lf-body').innerHTML =
+      `<div class="lf-loading"><div class="lf-spinner"></div>${msg || 'Loading your posts…'}</div>`;
+    document.getElementById('lf-footer').style.display = 'none';
+    document.getElementById('lf-header-sub').textContent = 'Loading…';
+  }
+
+  function showError(msg) {
+    const body = document.getElementById('lf-body');
+    const err = el('div', { class: 'lf-error' });
+    err.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" stroke-linecap="round" stroke-linejoin="round"/></svg> ${msg}`;
+    body.prepend(err);
+  }
+
+  function renderAuthScreen() {
+    document.getElementById('lf-header-sub').textContent = 'Not connected';
+    document.getElementById('lf-footer').style.display = 'none';
+    document.getElementById('lf-header-actions').innerHTML = '';
+
+    const body = document.getElementById('lf-body');
+    body.innerHTML = '';
+
+    if (CONFIG.clientId === 'YOUR_CLIENT_ID') {
+      body.innerHTML = `
+        <div id="lf-auth">
+          <div class="lf-auth-icon"><svg viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></div>
+          <h2>Setup required</h2>
+          <p>Open this file and replace <code>YOUR_CLIENT_ID</code> and <code>YOUR_SQUARESPACE_PAGE_URL</code> at the top of the script with your LinkedIn app credentials. Then follow the setup guide.</p>
+          <a href="https://www.linkedin.com/developers/apps/new" target="_blank" rel="noopener" class="lf-btn lf-btn-primary" style="display:inline-flex;margin-top:4px;">Create LinkedIn App →</a>
+        </div>`;
+      return;
+    }
+
+    const authDiv = el('div', { id: 'lf-auth' });
+    authDiv.innerHTML = `
+      <div class="lf-auth-icon"><svg viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></div>
+      <h2>Connect your LinkedIn</h2>
+      <p>Sign in once with LinkedIn to display your latest ${CONFIG.postsCount} posts automatically. Posts refresh every 6 hours.</p>`;
+
+    const btn = el('button', { class: 'lf-btn lf-btn-primary' });
+    btn.innerHTML = `<svg viewBox="0 0 24 24" fill="white"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg> Sign in with LinkedIn`;
+    btn.onclick = () => window.location.href = buildAuthUrl();
+    authDiv.appendChild(btn);
+    body.appendChild(authDiv);
+  }
+
+  function renderFeed(posts) {
+    const body = document.getElementById('lf-body');
+    body.innerHTML = '';
+
+    const bar = el('div', { class: 'lf-connected-bar' });
+    bar.innerHTML = `<div class="lf-connected-bar-left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round"/></svg> Connected · ${posts.length} posts loaded · refreshes every 6h</div>`;
+    const refreshBtn = el('button', { class: 'lf-btn lf-btn-ghost', style: 'padding:4px 10px;font-size:11px;' });
+    refreshBtn.textContent = 'Refresh now';
+    refreshBtn.onclick = () => {
+      try { localStorage.removeItem(CACHE_KEY); } catch(e) {}
+      loadAndRenderFeed(getToken());
+    };
+    bar.appendChild(refreshBtn);
+    body.appendChild(bar);
+
+    const grid = el('div', { class: 'lf-grid' });
+    posts.forEach(p => grid.appendChild(renderPost(p)));
+    body.appendChild(grid);
+
+    document.getElementById('lf-footer').style.display = 'flex';
+    document.getElementById('lf-header-sub').textContent = 'Connected · ' + CONFIG.profileName;
+
+    const actions = document.getElementById('lf-header-actions');
+    actions.innerHTML = '';
+    const disconnectBtn = el('button', { class: 'lf-btn lf-btn-ghost', style: 'font-size:12px;padding:6px 12px;' });
+    disconnectBtn.textContent = 'Disconnect';
+    disconnectBtn.onclick = disconnect;
+    actions.appendChild(disconnectBtn);
+  }
+
+  function disconnect() {
+    clearToken();
+    document.getElementById('lf-header-actions').innerHTML = '';
+    renderAuthScreen();
+  }
+
+  document.getElementById('lf-disconnect-link').addEventListener('click', e => { e.preventDefault(); disconnect(); });
+
+  async function loadAndRenderFeed(token) {
+    showLoading();
+    try {
+      const posts = await fetchPosts(token);
+      renderFeed(posts);
+    } catch(e) {
+      if (e.message.includes('401') || e.message.includes('403')) {
+        clearToken();
+        showError('Your LinkedIn session expired. Please reconnect.');
+        renderAuthScreen();
+      } else {
+        showError('Could not load posts: ' + e.message);
+        document.getElementById('lf-header-sub').textContent = 'Error loading posts';
+      }
+    }
+  }
+
+  /* ── Boot ── */
+  (function boot() {
+    if (handleOAuthCallback()) return;
+    const token = getToken();
+    if (token) {
+      loadAndRenderFeed(token);
+    } else {
+      renderAuthScreen();
+    }
+  })();
+
+})();
+</script>
+</body>
+</html>
